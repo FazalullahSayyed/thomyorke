@@ -6,44 +6,48 @@ import random from "random";
 const git = simpleGit();
 const path = "./data.json";
 
-const makeCommits = (n) => {
-  if (n === 0) {
-    return git.push();
-  }
+const makeCommits = async (numberOfCommits, startYear, endYear) => {
+  for (let i = 1; i <= numberOfCommits; i++) {
+    const year = random.int(startYear, endYear);
+    const dayOfYear = random.int(1, moment({ year }).isLeapYear() ? 366 : 365);
 
-  const x = random.int(0, 54);
-  const y = random.int(0, 6);
+    const date = moment()
+      .year(year)
+      .dayOfYear(dayOfYear)
+      .hour(random.int(9, 22))
+      .minute(random.int(0, 59))
+      .second(random.int(0, 59))
+      .format();
 
-  const date = moment()
-    .subtract(1, "year")
-    .add(1, "day")
-    .add(x, "weeks")
-    .add(y, "days")
-    .format();
-
-  const data = {
-    date,
-  };
-
-  console.log(`${n}: ${date}`);
-
-  jsonfile.writeFile(path, data, async (error) => {
-    if (error) {
-      console.error("Failed to write data.json:", error);
-      return;
-    }
+    const data = {
+      date,
+      commit: i,
+    };
 
     try {
-      await git.add([path]);
-      await git.commit(date, {
-        "--date": date,
-      });
+      await jsonfile.writeFile(path, data);
 
-      makeCommits(n - 1);
+      await git.add(path);
+
+      await git.env({
+        ...process.env,
+        GIT_AUTHOR_DATE: date,
+        GIT_COMMITTER_DATE: date,
+      }).commit(`Commit ${i} - ${date}`);
+
+      console.log(`${i}/${numberOfCommits}: ${date}`);
     } catch (error) {
-      console.error("Git operation failed:", error);
+      console.error(`Commit ${i} failed:`, error.message);
+      return;
     }
-  });
+  }
+
+  try {
+    await git.push();
+    console.log("All commits pushed successfully.");
+  } catch (error) {
+    console.error("Push failed:", error.message);
+  }
 };
 
-makeCommits(500);
+makeCommits(500, 2022, 2025);
